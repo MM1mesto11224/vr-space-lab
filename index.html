@@ -37,6 +37,8 @@ body.split #bar,body.split #credit{display:none}body.split #exit{display:block}
 .les{display:flex;gap:6px}.les .go{flex:1;text-align:start}
 #dlg .del{background:#e57373;flex:0 0 auto}
 .m{color:var(--teal);min-height:1.2em}
+#dlg input[type=checkbox]{width:auto;margin-inline-end:8px}#dlg label{display:block;margin:10px 0}
+#dlg input[type=range]{padding:0}
 </style>
 </head>
 <body>
@@ -48,7 +50,7 @@ body.split #bar,body.split #credit{display:none}body.split #exit{display:block}
 
 <div id="dlg">
   <div class="tabs">
-    <button data-t="lib" class="on">المكتبة</button><button data-t="imp">استيراد</button><button data-t="mk">إنشاء درس</button><button id="close">✕ إغلاق</button>
+    <button data-t="lib" class="on">المكتبة</button><button data-t="imp">استيراد</button><button data-t="mk">إنشاء درس</button><button data-t="st">الإعدادات</button><button id="close">✕ إغلاق</button>
   </div>
   <section id="t-lib">
     <select id="flt"><option value="">كل المراحل</option><option value="p">ابتدائي</option><option value="m">إعدادي</option><option value="s">ثانوي</option></select>
@@ -74,6 +76,16 @@ body.split #bar,body.split #credit{display:none}body.split #exit{display:block}
     <button id="sv">💾 حفظ الدرس</button> <button id="ex">تصدير JSON</button>
     <textarea id="out" rows="5" dir="ltr" readonly hidden></textarea>
   </section>
+  <section id="t-st" hidden>
+    <h3>جودة العرض</h3>
+    <select id="sq"><option value="0">موفّرة (أسرع، للأجهزة الضعيفة)</option><option value="1">متوازنة</option><option value="2">عالية (أوضح)</option></select>
+    <h3>وضع النظارة</h3>
+    <label><input type="checkbox" id="sl">تصحيح تشوّه عدسات النظارة (Cardboard)</label>
+    <label>قوة التصحيح <input type="range" id="sk" min="0" max="1.5" step="0.1"></label>
+    <p class="m">إن بدت الصورة مشوّهة أو ضعيفة الأداء داخل النظارة فعدّل القوة أو أوقف التصحيح.</p>
+    <h3>النسخة على الويب</h3>
+    <button id="oc">🌐 فتح النسخة الأحدث في Chrome</button>
+  </section>
 </div>
 
 <div id="credit">
@@ -81,7 +93,7 @@ body.split #bar,body.split #credit{display:none}body.split #exit{display:block}
   <a href="https://wa.me/963944943481" target="_blank" rel="noopener">تواصل عبر واتساب</a>
 </div>
 
-<a-scene renderer="colorManagement:true" cursor="rayOrigin:mouse" raycaster="objects:.hit"
+<a-scene renderer="colorManagement:true;antialias:true" cursor="rayOrigin:mouse" raycaster="objects:.hit"
          vr-mode-ui="enterVRButton:#vrbtn" webxr="optionalFeatures: local-floor">
   <a-sky color="#050a14"></a-sky>
   <a-entity id="stars"></a-entity>
@@ -530,7 +542,7 @@ $('b-lib').onclick = () => $('dlg').classList.add('open');
 $('close').onclick = () => $('dlg').classList.remove('open');
 document.querySelectorAll('.tabs [data-t]').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs [data-t]').forEach(x => x.classList.toggle('on', x === b));
-  ['lib','imp','mk'].forEach(t => $('t-'+t).hidden = t !== b.dataset.t);
+  ['lib','imp','mk','st'].forEach(t => $('t-'+t).hidden = t !== b.dataset.t);
 });
 const parse = txt => { try { importData(JSON.parse(txt)); } catch(e){ say('النص ليس JSON صالحًا.'); } };
 $('f').onchange = e => { const f = e.target.files[0]; if (f) f.text().then(parse); };
@@ -553,18 +565,57 @@ $('sv').onclick = () => { const l = draftLesson(); if (!l) return $('plist').tex
   user.push(l); saveUser(); draft = []; $('plist').textContent = 'تم الحفظ ✔ — تجده في المكتبة تحت «مشاريعي».'; renderLib(); };
 $('ex').onclick = () => { const l = draftLesson(); if (!l) return; $('out').hidden = false; $('out').value = JSON.stringify({title:'مشاريعي', lessons:[l]}, null, 1); };
 
+
+$('sq').value = cfg.q; $('sl').checked = cfg.lens; $('sk').value = cfg.k;
+$('sq').onchange = () => { cfg.q = +$('sq').value; saveCfg(); applyQuality(); };
+$('sl').onchange = () => { cfg.lens = $('sl').checked; saveCfg(); };
+$('sk').oninput = () => { cfg.k = +$('sk').value; saveCfg(); };
+const WEB_URL = 'https://mm1mesto11224.github.io/vr-space-lab/';
+if (/github\.io$/.test(location.hostname)) $('oc').hidden = true;
+$('oc').onclick = () => { try { window.open(WEB_URL, '_blank'); } catch(e){ location.href = WEB_URL; } };
+
 /* ===== وضع النظارة =====
    WebXR الحقيقي إن توفر، وإلا شاشة منقسمة لعينين مع تتبع حركة الرأس. */
 let split = false;
 const cap = window.Capacitor && window.Capacitor.registerPlugin ? window.Capacitor : null;
 function native(name, fn, args){ try { cap && cap.registerPlugin(name)[fn](args); } catch(e){} }
+const cfg = {q:1, lens:true, k:1};
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('vrlab.cfg') || '{}')); } catch(e){}
+const saveCfg = () => { try { localStorage.setItem('vrlab.cfg', JSON.stringify(cfg)); } catch(e){} };
+const QL = [.6, .85, 1.15], PR = [1, 1.5, 2];
+function applyQuality(){ try { scene.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PR[cfg.q])); window.dispatchEvent(new Event('resize')); } catch(e){} }
+
+/* رسم العينين في هدف عرض ثم تطبيق تصحيح تشوّه العدسات (Barrel) بمظلل بسيط. عند أي خطأ يعود تلقائيًا للرسم العادي. */
 function installStereo(){
   const r = scene.renderer, orig = r.render.bind(r), st = new THREE.StereoCamera(), sz = new THREE.Vector2();
+  let rt = null, mat = null, qs = null, qc = null, lensOK = true;
+  function initLens(){
+    rt = new THREE.WebGLRenderTarget(2, 2, {samples:4, minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter});
+    mat = new THREE.ShaderMaterial({
+      uniforms:{t:{value:rt.texture}, k:{value:new THREE.Vector2()}}, depthTest:false, depthWrite:false,
+      vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader:'varying vec2 v;uniform sampler2D t;uniform vec2 k;void main(){float e=step(.5,v.x);vec2 l=vec2(v.x*2.-e,v.y);vec2 c=(l-.5)*2.;float r2=dot(c,c)*.5;vec2 s=c*(1.+k.x*r2+k.y*r2*r2);if(abs(s.x)>1.||abs(s.y)>1.){gl_FragColor=vec4(0.,0.,0.,1.);}else{vec2 u=s*.5+.5;gl_FragColor=texture2D(t,vec2((u.x+e)*.5,u.y));}\n#include <colorspace_fragment>\n}'});
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false;
+    qs = new THREE.Scene(); qs.add(q); qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2); qc.position.z = 1;
+  }
   r.render = function(sc, cam){
     if (!split || !cam.isPerspectiveCamera) return orig(sc, cam);
     r.getSize(sz); const w = sz.x, h = sz.y;
     sc.updateMatrixWorld(); if (cam.parent === null) cam.updateMatrixWorld();
     st.aspect = (w/2) / h; st.update(cam);
+    if (cfg.lens && lensOK){
+      try {
+        if (!rt) initLens();
+        const d = Math.min(window.devicePixelRatio || 1, 2) * QL[cfg.q], W = Math.round(w*d), H = Math.round(h*d);
+        if (rt.width !== W || rt.height !== H) rt.setSize(W, H);
+        mat.uniforms.k.value.set(.22*cfg.k, .24*cfg.k);
+        const auto = r.autoClear; r.autoClear = true; r.setRenderTarget(rt); rt.scissorTest = true;
+        rt.viewport.set(0, 0, W/2, H); rt.scissor.set(0, 0, W/2, H); orig(sc, st.cameraL);
+        rt.viewport.set(W/2, 0, W/2, H); rt.scissor.set(W/2, 0, W/2, H); orig(sc, st.cameraR);
+        r.setRenderTarget(null); r.setScissorTest(false); r.setViewport(0, 0, w, h); orig(qs, qc);
+        r.autoClear = auto; return;
+      } catch(e){ lensOK = false; try { r.setRenderTarget(null); } catch(_){} }
+    }
     const auto = r.autoClear; r.autoClear = true; r.setScissorTest(true);
     r.setScissor(0, 0, w/2, h); r.setViewport(0, 0, w/2, h); orig(sc, st.cameraL);
     r.setScissor(w/2, 0, w/2, h); r.setViewport(w/2, 0, w/2, h); orig(sc, st.cameraR);
@@ -594,7 +645,7 @@ $('exit').onclick = () => setSplit(false);
 addEventListener('keydown', e => { if (e.key === 'Escape' && split) setSplit(false); });
 
 scene.addEventListener('loaded', () => {
-  installStereo(); drawCredit();
+  installStereo(); drawCredit(); applyQuality();
   const s = $('stars');
   for (let i = 0; i < 120; i++){
     const e = document.createElement('a-sphere');
