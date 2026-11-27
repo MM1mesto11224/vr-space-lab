@@ -1,0 +1,95 @@
+name: Build APK and Pages
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: تجهيز ملفات الويب
+        run: |
+          mkdir -p www
+          curl -fL https://aframe.io/releases/1.6.0/aframe.min.js -o www/aframe.min.js
+          sed 's#https://aframe.io/releases/1.6.0/aframe.min.js#aframe.min.js#' index.html > www/index.html
+          # إذا كان لديك ملفات إضافية (CSS/JS/صور/نماذج 3D)، انسخها هنا إلى www/
+
+      - name: تثبيت الحزم
+        run: npm install
+
+      - name: إضافة منصة أندرويد
+        run: '[ -d android ] || npx cap add android'
+
+      - name: أيقونة التطبيق
+        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0b1b2b' --iconBackgroundColorDark '#0b1b2b'
+        continue-on-error: true
+
+      - name: مزامنة Capacitor
+        run: npx cap sync android
+
+      - name: بناء APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: نسخ ملف APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk vr-lab.apk
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: vr-lab-apk
+          path: vr-lab.apk
+
+      - name: نشر APK في Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: vr-lab.apk
+
+  pages:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/configure-pages@v5
+
+      - name: تجهيز ملفات الويب
+        run: |
+          mkdir -p www
+          curl -fL https://aframe.io/releases/1.6.0/aframe.min.js -o www/aframe.min.js
+          sed 's#https://aframe.io/releases/1.6.0/aframe.min.js#aframe.min.js#' index.html > www/index.html
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: www
+
+      - id: deploy
+        uses: actions/deploy-pages@v5
