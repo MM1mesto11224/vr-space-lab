@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>مختبر الفضاء والذرّة — واقع افتراضي تعليمي</title>
+<script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+<style>
+:root{--ink:#0b1b2b;--teal:#2ec4b6;--sun:#ffb703;--paper:#e8f1f5}
+html,body{overflow:hidden;overscroll-behavior:none}
+body{margin:0;font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",sans-serif}
+#bar{position:fixed;z-index:10;top:0;inset-inline:0;padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 8px;
+ display:flex;gap:8px;align-items:center;background:linear-gradient(var(--ink),transparent);color:var(--paper)}
+#bar h1{font-size:16px;margin:0;flex:1}
+#bar button{font:inherit;font-size:14px;color:var(--ink);background:var(--teal);border:0;border-radius:20px;padding:8px 14px;min-height:40px}
+#bar button.on{background:var(--sun)}
+#bar button:focus-visible{outline:3px solid #fff}
+#credit{position:fixed;z-index:10;bottom:0;inset-inline:0;padding:6px 10px calc(env(safe-area-inset-bottom,0px) + 6px);
+ display:flex;justify-content:center;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--paper);
+ background:linear-gradient(transparent,var(--ink))}
+#credit a{color:var(--ink);background:var(--sun);text-decoration:none;border-radius:14px;padding:4px 12px;font-weight:bold}
+#credit a:focus-visible{outline:3px solid #fff}
+#exit{position:fixed;z-index:30;top:calc(env(safe-area-inset-top,0px) + 6px);left:50%;transform:translateX(-50%);display:none;
+ font:inherit;font-size:13px;color:#fff;background:rgba(11,27,43,.75);border:1px solid var(--teal);border-radius:16px;padding:6px 16px}
+body.split #bar,body.split #credit{display:none}body.split #exit{display:block}
+#bar .vr{background:var(--sun)}#bar .vr.on{background:var(--teal)}
+</style>
+</head>
+<body>
+<div id="bar">
+  <h1>مختبر الفضاء والذرّة</h1>
+  <button id="b-solar" class="on">النظام الشمسي</button>
+  <button id="b-atom">الذرّة</button>
+  <button id="b-vr" class="vr">🥽 وضع النظارة</button>
+</div>
+
+<div id="credit">
+  <span>تطبيق مجاني مفتوح المصدر — تصميم المدرّس محمد مسطو</span>
+  <a href="https://wa.me/963944943481" target="_blank" rel="noopener">تواصل عبر واتساب</a>
+</div>
+
+<a-scene renderer="colorManagement:true" cursor="rayOrigin:mouse" raycaster="objects:.hit"
+         vr-mode-ui="enterVRButton:#vrbtn" webxr="optionalFeatures: local-floor">
+  <a-sky color="#050a14"></a-sky>
+  <a-entity id="stars"></a-entity>
+  <a-light type="ambient" intensity="0.55"></a-light>
+  <a-light type="point" intensity="1.6" position="0 0 0"></a-light>
+
+  <a-entity id="rig" position="0 1.6 7">
+    <a-camera wasd-controls="acceleration:20">
+      <a-entity cursor="fuse:true;fuseTimeout:1400" raycaster="objects:.hit" position="0 0 -1"
+        geometry="primitive:ring;radiusInner:0.012;radiusOuter:0.02" material="color:#2ec4b6;shader:flat"></a-entity>
+      <a-plane id="panel" position="0 -0.62 -1.6" width="1.7" height="0.68"
+        material="shader:flat;transparent:true"></a-plane>
+    </a-camera>
+  </a-entity>
+  <a-plane id="credit3d" position="0 0.5 3.2" rotation="-30 0 0" width="2.6" height="0.55" material="shader:flat;transparent:true"></a-plane>
+  <a-entity id="world" position="0 1.6 -2"></a-entity>
+</a-scene>
+
+<script>
+const LESSONS = {
+  solar: { hint: 'انظر إلى كوكب أو المسه لتعرف عنه',
+    items: [
+      {n:'الشمس', r:1.1, d:0, p:0, c:'#ffb703', e:true, t:'نجم يحتوي على 99.8% من كتلة المجموعة الشمسية، وحرارة سطحه نحو 5500 درجة مئوية.'},
+      {n:'عطارد', r:.12, d:2, p:6, c:'#9a9a9a', t:'أصغر الكواكب وأقربها إلى الشمس، ويكمل دورة حولها في 88 يومًا.'},
+      {n:'الزهرة', r:.2, d:2.8, p:10, c:'#e6c27a', t:'أشدّ الكواكب حرارة بسبب غلافها الكثيف من ثاني أكسيد الكربون.'},
+      {n:'الأرض', r:.22, d:3.7, p:14, c:'#2e86de', t:'الكوكب الوحيد المعروف بوجود حياة عليه، ويغطي الماء نحو 71% من سطحه.'},
+      {n:'المريخ', r:.16, d:4.6, p:20, c:'#c1440e', t:'الكوكب الأحمر بسبب أكسيد الحديد في تربته، وله قمران صغيران.'},
+      {n:'المشتري', r:.6, d:6.2, p:34, c:'#d9a066', t:'أكبر الكواكب، وبقعته الحمراء العظيمة عاصفة مستمرة منذ مئات السنين.'},
+      {n:'زحل', r:.5, d:8, p:46, c:'#e3c98f', ring:true, t:'تتكوّن حلقاته الجميلة من جليد وصخور، وكثافته أقل من كثافة الماء.'},
+    ]},
+  atom: { hint: 'انظر إلى أي جزء من الذرّة لتعرف وظيفته',
+    items: [
+      {n:'النواة', r:.45, d:0, p:0, c:'#ff6b6b', t:'تضم البروتونات والنيوترونات، وفيها تتركّز معظم كتلة الذرّة.'},
+      {n:'الغلاف الأول', r:.12, d:1.5, p:3, c:'#4dd0e1', t:'أقرب مدار للنواة، ويتّسع لإلكترونين كحدّ أقصى.'},
+      {n:'الغلاف الثاني', r:.12, d:2.5, p:5, c:'#4dd0e1', t:'يتّسع لثمانية إلكترونات، وتشغله إلكترونات الكربون والأكسجين.'},
+      {n:'الغلاف الثالث', r:.12, d:3.5, p:8, c:'#4dd0e1', t:'يحدّد معظم الخواص الكيميائية للعنصر وكيفية ارتباطه بغيره.'},
+    ]}
+};
+
+const world = document.getElementById('world');
+const scene = document.querySelector('a-scene');
+function withMesh(el, fn){ const m = el.getObject3D('mesh'); if (m) fn(m); else el.addEventListener('object3dset', () => fn(el.getObject3D('mesh')), {once:true}); }
+function tex(c){ const t = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; return t; }
+const panel = document.getElementById('panel');
+let current = 'solar';
+
+// نص عربي على لوحة (يعمل داخل وضع VR)
+function drawPanel(title, body){
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 408;
+  const x = c.getContext('2d');
+  x.fillStyle = 'rgba(11,27,43,.88)'; x.fillRect(0,0,c.width,c.height);
+  x.strokeStyle = '#2ec4b6'; x.lineWidth = 6; x.strokeRect(3,3,c.width-6,c.height-6);
+  x.direction = 'rtl'; x.textAlign = 'right';
+  x.fillStyle = '#ffb703'; x.font = 'bold 56px Tahoma, sans-serif'; x.fillText(title, 984, 90);
+  x.fillStyle = '#e8f1f5'; x.font = '38px Tahoma, sans-serif';
+  let line = '', y = 160;
+  for (const w of body.split(' ')){
+    const t = line ? line + ' ' + w : w;
+    if (x.measureText(t).width > 930){ x.fillText(line, 984, y); y += 56; line = w; } else line = t;
+  }
+  x.fillText(line, 984, y);
+  withMesh(panel, m => { m.material.map = tex(c); m.material.needsUpdate = true; });
+}
+
+// لوحة الحقوق داخل المشهد (تظهر في وضع VR)
+function drawCredit(){
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 216;
+  const x = c.getContext('2d');
+  x.fillStyle = 'rgba(11,27,43,.85)'; x.fillRect(0,0,c.width,c.height);
+  x.strokeStyle = '#ffb703'; x.lineWidth = 5; x.strokeRect(3,3,c.width-6,c.height-6);
+  x.textAlign = 'center'; x.fillStyle = '#e8f1f5';
+  x.direction = 'rtl'; x.font = 'bold 42px Tahoma, sans-serif';
+  x.fillText('تطبيق مجاني مفتوح المصدر', 512, 75);
+  x.fillStyle = '#ffb703'; x.fillText('تصميم المدرّس محمد مسطو', 512, 135);
+  x.direction = 'ltr'; x.fillStyle = '#e8f1f5'; x.font = '34px Tahoma, sans-serif';
+  x.fillText('WhatsApp: +963 944 943 481', 512, 190);
+  withMesh(document.getElementById('credit3d'), m => { m.material.map = tex(c); m.material.needsUpdate = true; });
+}
+
+function build(key){
+  current = key; world.innerHTML = '';
+  document.querySelectorAll('#bar button').forEach(b => b.classList.toggle('on', b.id === 'b-' + key));
+  LESSONS[key].items.forEach(it => {
+    const pivot = document.createElement('a-entity');
+    if (it.p) pivot.setAttribute('animation', `property:rotation;to:0 360 0;loop:true;dur:${it.p*1000};easing:linear`);
+    const m = document.createElement('a-sphere');
+    m.setAttribute('radius', it.r); m.setAttribute('position', `${it.d} 0 0`); m.setAttribute('class', 'hit');
+    m.setAttribute('material', it.e ? `color:${it.c};emissive:${it.c};emissiveIntensity:.9` : `color:${it.c};roughness:.8`);
+    m.setAttribute('animation__spin', 'property:rotation;to:0 360 0;loop:true;dur:12000;easing:linear');
+    if (it.ring){
+      const r = document.createElement('a-ring');
+      r.setAttribute('radius-inner', it.r*1.4); r.setAttribute('radius-outer', it.r*2.1);
+      r.setAttribute('rotation', '-70 0 0'); r.setAttribute('material', 'color:#cdb98a;side:double;opacity:.8;transparent:true');
+      m.appendChild(r);
+    }
+    m.addEventListener('mouseenter', () => m.setAttribute('scale', '1.2 1.2 1.2'));
+    m.addEventListener('mouseleave', () => m.setAttribute('scale', '1 1 1'));
+    m.addEventListener('click', () => drawPanel(it.n, it.t));
+    pivot.appendChild(m); world.appendChild(pivot);
+    if (it.d && key === 'solar'){ // مسار المدار
+      const o = document.createElement('a-ring');
+      o.setAttribute('radius-inner', it.d - .005); o.setAttribute('radius-outer', it.d + .005);
+      o.setAttribute('rotation', '-90 0 0'); o.setAttribute('material', 'color:#ffffff;opacity:.15;transparent:true;shader:flat');
+      world.appendChild(o);
+    }
+  });
+  drawPanel(key === 'solar' ? 'النظام الشمسي' : 'بنية الذرّة', LESSONS[key].hint);
+}
+
+document.getElementById('b-solar').onclick = () => build('solar');
+document.getElementById('b-atom').onclick = () => build('atom');
+
+/* ===== وضع النظارة =====
+   1) إن دعم الجهاز WebXR الحقيقي (Chrome) نستخدمه.
+   2) وإلا (مثل WebView داخل APK) نرسم شاشة منقسمة لعينين مع تتبّع حركة الرأس بالحسّاسات. */
+let split = false;
+const cap = window.Capacitor && window.Capacitor.registerPlugin ? window.Capacitor : null;
+function native(name, fn, args){ try { cap && cap.registerPlugin(name)[fn](args); } catch(e){} }
+
+function installStereo(){
+  const r = scene.renderer, orig = r.render.bind(r), st = new THREE.StereoCamera(), sz = new THREE.Vector2();
+  r.render = function(sc, cam){
+    if (!split || !cam.isPerspectiveCamera) return orig(sc, cam);
+    r.getSize(sz); const w = sz.x, h = sz.y;
+    sc.updateMatrixWorld(); if (cam.parent === null) cam.updateMatrixWorld();
+    st.aspect = (w/2) / h; st.update(cam);
+    const auto = r.autoClear; r.autoClear = true; r.setScissorTest(true);
+    r.setScissor(0, 0, w/2, h); r.setViewport(0, 0, w/2, h); orig(sc, st.cameraL);
+    r.setScissor(w/2, 0, w/2, h); r.setViewport(w/2, 0, w/2, h); orig(sc, st.cameraR);
+    r.setScissorTest(false); r.setViewport(0, 0, w, h); r.autoClear = auto;
+  };
+}
+
+async function setSplit(on){
+  split = on; document.body.classList.toggle('split', on);
+  if (on){
+    native('ScreenOrientation', 'lock', {orientation:'landscape'}); native('StatusBar', 'hide');
+    try { if (DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch(e){}
+    try { navigator.wakeLock && navigator.wakeLock.request('screen'); } catch(e){}
+    try { if (!cap && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch(e){}
+    try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); } catch(e){}
+  } else {
+    native('ScreenOrientation', 'unlock'); native('StatusBar', 'show');
+    try { document.fullscreenElement && document.exitFullscreen(); } catch(e){}
+  }
+  window.dispatchEvent(new Event('resize'));
+}
+
+document.getElementById('b-vr').onclick = async () => {
+  let xr = false;
+  try { xr = !cap && navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch(e){}
+  if (xr) scene.enterVR(); else setSplit(true);
+};
+document.getElementById('exit').onclick = () => setSplit(false);
+addEventListener('keydown', e => { if (e.key === 'Escape' && split) setSplit(false); });
+
+scene.addEventListener('loaded', () => {
+  installStereo(); drawCredit();
+  // نجوم
+  const s = document.getElementById('stars');
+  for (let i = 0; i < 120; i++){
+    const e = document.createElement('a-sphere');
+    const a = Math.random()*6.28, b = Math.random()*3.14, R = 40;
+    e.setAttribute('position', `${R*Math.sin(b)*Math.cos(a)} ${R*Math.cos(b)} ${R*Math.sin(b)*Math.sin(a)}`);
+    e.setAttribute('radius', .06 + Math.random()*.06); e.setAttribute('material', 'shader:flat;color:#fff');
+    s.appendChild(e);
+  }
+  if (panel.getObject3D('mesh')) build('solar'); else panel.addEventListener('object3dset', () => build('solar'), {once:true});
+});
+</script>
+<button id="exit">إنهاء وضع النظارة</button>
+<button id="vrbtn" hidden></button>
+</body>
+</html>
